@@ -3,18 +3,22 @@
     <nav class="navbar">
       <div class="container">
         <h1 class="logo">みんなの掲示板</h1>
-        <router-link to="/" class="nav-link">ホーム</router-link>
+        <div><router-link to="/" class="nav-link">ホーム</router-link><router-link to="/support" class="nav-link">支援</router-link></div>
       </div>
     </nav>
     <main class="main-content">
-      <router-view />
+      <BoardAccount />
+      <router-view :key="$route.path" />
     </main>
   </div>
 </template>
 
 <script>
+import BoardAccount from './components/BoardAccount.vue'
+
 export default {
-  name: 'App'
+  name: 'App',
+  components: { BoardAccount }
 }
 </script>
 

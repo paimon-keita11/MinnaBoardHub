@@ -1,54 +1,50 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:15-alpine
-    container_name: minnaboard_db
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_DB: ${DB_NAME:-minnaboard}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    networks: [database]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
 
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: minnaboard_backend
-    command: python app.py
-    volumes:
-      - ./backend:/app
+    build: ./backend
+    networks: [default, database]
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
-      - FLASK_ENV=development
-      - DATABASE_URL=postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-minnaboard}
-      - CORS_ORIGIN=http://localhost:8080
+      DB_HOST: db
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:-minnaboard}
+      BOARD_SECRET_KEY: ${BOARD_SECRET_KEY:?Set BOARD_SECRET_KEY in .env}
+      BOARD_LOCAL_HTTP: ${BOARD_LOCAL_HTTP:-1}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      PAYJP_PUBLIC_KEY: ${PAYJP_PUBLIC_KEY:-}
+      PAYJP_SECRET_KEY: ${PAYJP_SECRET_KEY:-}
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: minnaboard_frontend
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
+    build: ./frontend
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
-      - VUE_APP_API_URL=http://localhost:5000
+      VUE_APP_API_URL: http://localhost:5000
     depends_on:
       - backend
     restart: unless-stopped
@@ -56,3 +52,6 @@ services:
 volumes:
   postgres_data:
 
+networks:
+  database:
+    internal: true

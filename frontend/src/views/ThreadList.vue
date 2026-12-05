@@ -2,7 +2,7 @@
   <div>
     <div class="header-section">
       <h2>スレッド一覧</h2>
-      <button @click="showCreateForm = !showCreateForm" class="create-btn">
+      <button v-if="authState.username" @click="showCreateForm = !showCreateForm" class="create-btn">
         {{ showCreateForm ? 'キャンセル' : '新規スレッド作成' }}
       </button>
     </div>
@@ -10,12 +10,13 @@
     <div v-if="error" class="error">{{ error }}</div>
     <div v-if="success" class="success">{{ success }}</div>
 
-    <div v-if="showCreateForm" class="card create-thread-form">
+    <div v-if="showCreateForm && authState.username" class="card create-thread-form">
       <h3>新規スレッド作成</h3>
       <div class="form-group">
         <label for="title">タイトル</label>
         <input
           id="title"
+          maxlength="200"
           v-model="newThread.title"
           type="text"
           placeholder="スレッドタイトルを入力"
@@ -23,18 +24,10 @@
         />
       </div>
       <div class="form-group">
-        <label for="author">投稿者名</label>
-        <input
-          id="author"
-          v-model="newThread.author"
-          type="text"
-          placeholder="匿名（省略可能）"
-        />
-      </div>
-      <div class="form-group">
         <label for="content">内容</label>
         <textarea
           id="content"
+          maxlength="5000"
           v-model="newThread.content"
           placeholder="スレッドの内容を入力"
           required
@@ -47,7 +40,7 @@
 
     <div v-if="loading && !threads.length" class="loading">読み込み中...</div>
     <div v-else-if="threads.length === 0" class="empty-state">
-      スレッドがまだありません。最初のスレッドを作成しましょう！
+      スレッドがまだありません。<span v-if="!authState.username">作成するにはログインしてください。</span>
     </div>
     <div v-else>
       <div
@@ -58,8 +51,9 @@
       >
         <div class="card-title">{{ thread.title }}</div>
         <div class="card-meta">
-          投稿者: {{ thread.author }} | 
-          投稿数: {{ thread.post_count }} | 
+          投稿者: {{ thread.author }}
+          <span v-if="!thread.author_verified">（旧投稿）</span> |
+          投稿数: {{ thread.post_count }} |
           {{ formatDate(thread.created_at) }}
         </div>
         <div class="card-content">{{ thread.content.substring(0, 150) }}{{ thread.content.length > 150 ? '...' : '' }}</div>
@@ -69,12 +63,13 @@
 </template>
 
 <script>
-import axios from 'axios'
+import api, { authState, post } from '../api'
 
 export default {
   name: 'ThreadList',
   data() {
     return {
+      authState,
       threads: [],
       loading: false,
       error: null,
@@ -82,7 +77,6 @@ export default {
       showCreateForm: false,
       newThread: {
         title: '',
-        author: '',
         content: ''
       }
     }
@@ -95,7 +89,7 @@ export default {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get('/api/threads')
+        const response = await api.get('/api/threads')
         this.threads = response.data
       } catch (err) {
         this.error = 'スレッドの取得に失敗しました: ' + (err.response?.data?.message || err.message)
@@ -112,13 +106,12 @@ export default {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.post('/api/threads', {
+        const response = await post('/api/threads', {
           title: this.newThread.title,
-          author: this.newThread.author || '匿名',
           content: this.newThread.content
         })
         this.threads.unshift(response.data)
-        this.newThread = { title: '', author: '', content: '' }
+        this.newThread = { title: '', content: '' }
         this.showCreateForm = false
         this.success = 'スレッドを作成しました！'
         setTimeout(() => {

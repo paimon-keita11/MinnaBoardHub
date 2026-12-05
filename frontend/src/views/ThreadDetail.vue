@@ -10,14 +10,15 @@
       <div class="card thread-header">
         <h2 class="card-title">{{ thread.title }}</h2>
         <div class="card-meta">
-          投稿者: {{ thread.author }} | {{ formatDate(thread.created_at) }}
+          投稿者: {{ thread.author }}
+          <span v-if="!thread.author_verified">（旧投稿）</span> | {{ formatDate(thread.created_at) }}
         </div>
         <div class="card-content">{{ thread.content }}</div>
       </div>
 
       <div class="posts-section">
         <h3>返信 ({{ thread.posts ? thread.posts.length : 0 }})</h3>
-        
+
         <div v-if="thread.posts && thread.posts.length === 0" class="empty-state">
           まだ返信がありません。最初の返信を投稿しましょう！
         </div>
@@ -28,28 +29,21 @@
             class="card post-card"
           >
             <div class="card-meta">
-              {{ post.author }} | {{ formatDate(post.created_at) }}
+              {{ post.author }} <span v-if="!post.author_verified">（旧投稿）</span> | {{ formatDate(post.created_at) }}
             </div>
             <div class="card-content">{{ post.content }}</div>
           </div>
         </div>
       </div>
 
-      <div class="card create-post-form">
+      <p v-if="!authState.username">返信するにはログインしてください。</p>
+      <div v-else class="card create-post-form">
         <h3>返信を投稿</h3>
-        <div class="form-group">
-          <label for="post-author">投稿者名</label>
-          <input
-            id="post-author"
-            v-model="newPost.author"
-            type="text"
-            placeholder="匿名（省略可能）"
-          />
-        </div>
         <div class="form-group">
           <label for="post-content">内容</label>
           <textarea
             id="post-content"
+            maxlength="5000"
             v-model="newPost.content"
             placeholder="返信内容を入力"
             required
@@ -64,7 +58,7 @@
 </template>
 
 <script>
-import axios from 'axios'
+import api, { authState, post } from '../api'
 
 export default {
   name: 'ThreadDetail',
@@ -76,12 +70,12 @@ export default {
   },
   data() {
     return {
+      authState,
       thread: null,
       loading: false,
       error: null,
       success: null,
       newPost: {
-        author: '',
         content: ''
       }
     }
@@ -94,7 +88,7 @@ export default {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get(`/api/threads/${this.id}`)
+        const response = await api.get(`/api/threads/${this.id}`)
         this.thread = response.data
       } catch (err) {
         this.error = 'スレッドの取得に失敗しました: ' + (err.response?.data?.message || err.message)
@@ -111,15 +105,14 @@ export default {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.post(`/api/threads/${this.id}/posts`, {
-          author: this.newPost.author || '匿名',
+        const response = await post(`/api/threads/${this.id}/posts`, {
           content: this.newPost.content
         })
         if (!this.thread.posts) {
           this.thread.posts = []
         }
         this.thread.posts.push(response.data)
-        this.newPost = { author: '', content: '' }
+        this.newPost = { content: '' }
         this.success = '返信を投稿しました！'
         setTimeout(() => {
           this.success = null

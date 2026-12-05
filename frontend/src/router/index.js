@@ -4,6 +4,10 @@ import ThreadDetail from '../views/ThreadDetail.vue'
 
 const routes = [
   {
+    path: '/support',
+    component: () => import('../views/BoardSupport.vue')
+  },
+  {
     path: '/',
     name: 'ThreadList',
     component: ThreadList
